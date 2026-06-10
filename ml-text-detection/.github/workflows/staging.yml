@@ -137,7 +137,7 @@ jobs:
           IMAGE_TAG: staging-${{ github.sha }}
         run: |
           aws lambda update-function-code \
-            --function-name ${{ vars.LAMBDA_FUNCTION_NAME_STAGING }} \
+            --function-name ${{ vars.LAMBDA_ML_STAGING }} \
             --image-uri $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
 
       - name: Notify Teams on deploy success

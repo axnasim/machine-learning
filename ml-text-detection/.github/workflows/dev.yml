@@ -142,7 +142,7 @@ jobs:
           IMAGE_TAG: dev-${{ github.sha }}
         run: |
           aws lambda update-function-code \
-            --function-name ${{ vars.LAMBDA_FUNCTION_NAME_DEV }} \
+            --function-name ${{ vars.LAMBDA_ML_DEV }} \
             --image-uri $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
 
       - name: Open PR into staging
