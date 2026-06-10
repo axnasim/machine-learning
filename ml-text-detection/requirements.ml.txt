@@ -1,0 +1,5 @@
+# Heavy ML dependencies — kept separate so changes to requirements.txt
+# don't invalidate this expensive cached layer (~1-2 GB)
+torch==2.2.0
+torchvision==0.17.0
+opencv-python-headless==4.9.0.80
