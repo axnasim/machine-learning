@@ -5,10 +5,16 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from universal_logger import get_logger, init
+
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 from PIL import Image
 from pydantic import BaseModel
+
+logger = get_logger(__name__)
+
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
 from src.data.dataset_loader import COCOZipDataset
 from src.models.text_detection_model import build_model
@@ -34,19 +40,24 @@ _state: dict = {}
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    dataset = COCOZipDataset(zip_path=ZIP_PATH)
-    model = build_model(num_classes=NUM_CLASSES, pretrained=True, device=DEVICE)
+    init(service_name="ml-text-detection", log_dir=".")
+    try:
+        dataset = COCOZipDataset(zip_path=ZIP_PATH)
+        model = build_model(num_classes=NUM_CLASSES, pretrained=True, device=DEVICE)
 
-    if CHECKPOINT_PATH:
-        model.load(CHECKPOINT_PATH, device=DEVICE)
+        if CHECKPOINT_PATH:
+            model.load(CHECKPOINT_PATH, device=DEVICE)
 
-    _state["predictor"] = Predictor(
-        model=model,
-        categories=dataset.categories,
-        score_threshold=SCORE_THRESHOLD,
-        device=DEVICE,
-    )
-    _state["ready"] = True
+        _state["predictor"] = Predictor(
+            model=model,
+            categories=dataset.categories,
+            score_threshold=SCORE_THRESHOLD,
+            device=DEVICE,
+        )
+        _state["ready"] = True
+    except Exception:
+        logger.exception("Model failed to load — /detect will be unavailable")
+        _state["ready"] = False
     yield
     _state.clear()
 
@@ -61,6 +72,12 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    logger.exception("Unhandled error on %s %s", request.method, request.url)
+    return JSONResponse(status_code=500, content={"detail": "Internal server error."})
 
 # ---------------------------------------------------------------------------
 # Response models
@@ -103,17 +120,31 @@ def health():
 
 @app.post("/detect", response_model=DetectResponse)
 async def detect(file: UploadFile = File(...)):
+    if not _state.get("ready"):
+        raise HTTPException(status_code=503, detail="Model is not loaded. Check server logs.")
+
     if file.content_type not in ("image/jpeg", "image/png"):
         raise HTTPException(status_code=415, detail="Only JPEG and PNG images are supported.")
 
     contents = await file.read()
+
+    if not contents:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+
+    if len(contents) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="File exceeds the 10 MB size limit.")
+
     try:
         image = Image.open(io.BytesIO(contents)).convert("RGB")
     except Exception:
         raise HTTPException(status_code=400, detail="Could not decode image.")
 
-    predictor: Predictor = _state["predictor"]
-    detections = predictor.predict(image)
+    try:
+        predictor: Predictor = _state["predictor"]
+        detections = predictor.predict(image)
+    except Exception:
+        logger.exception("Inference failed")
+        raise HTTPException(status_code=500, detail="Inference failed. Check server logs.")
 
     return DetectResponse(
         detections=[DetectionResult(**d.__dict__) for d in detections],

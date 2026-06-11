@@ -36,7 +36,10 @@ class Predictor:
 
     def predict(self, image: Image.Image | str | Path) -> list[Detection]:
         if not isinstance(image, Image.Image):
-            image = Image.open(image).convert("RGB")
+            path = Path(image)
+            if not path.exists():
+                raise FileNotFoundError(f"Image not found: {path}")
+            image = Image.open(path).convert("RGB")
 
         tensor = self._transform(image).to(self.device)
 
@@ -89,6 +92,8 @@ def load_predictor(
     score_threshold: float = 0.5,
     device: str = "cpu",
 ) -> Predictor:
+    if not Path(checkpoint_path).exists():
+        raise FileNotFoundError(f"Checkpoint not found: {checkpoint_path}")
     model = build_model(num_classes=num_classes, pretrained=False, device=device)
     model.load(str(checkpoint_path), device=device)
     return Predictor(

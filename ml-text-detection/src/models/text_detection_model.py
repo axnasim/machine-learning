@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import torch
 import torch.nn as nn
 from torchvision.models.detection import (
@@ -38,6 +40,8 @@ class TextDetectionModel(nn.Module):
         torch.save(self.state_dict(), path)
 
     def load(self, path: str, device: str = "cpu") -> None:
+        if not Path(path).exists():
+            raise FileNotFoundError(f"Checkpoint not found: {path}")
         self.load_state_dict(torch.load(path, map_location=device))
 
 
