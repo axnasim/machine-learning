@@ -1,4 +1,40 @@
-logs
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+pip-log.txt
+
+# Tests & coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ML — checkpoints and outputs
+checkpoints/
+outputs/
+runs/
+*.pth
+*.pt
+*.ckpt
+
+# ML — raw data and processed artifacts (download instructions in README)
+src/data/raw/
+src/data/processed/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Env & secrets
+.env
+.env.*
+*.local
+
+# Logs
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -6,18 +42,29 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
+# Frontend build
+node_modules/
+dist/
+dist-ssr/
 
+# Editors
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
+.idea/
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
-.env
+
+# GitHub
+.github/ISSUE_TEMPLATE/
+
+# Empty placeholder files — add back when populated
+CODEOWNERS
+CONTRIBUTING.md
+CHANGELOG.md
+
+# OS
+.DS_Store
+Thumbs.db

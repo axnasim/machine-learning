@@ -48,22 +48,22 @@ ml-text-detection/
 2. **Install Dependencies**
    ```bash
    pip install -r requirements.txt
-   ```
-   or
-   ```bash
-   conda env create -f environment.yml
-   conda activate ml-text-detection
+   pip install -r requirements.ml.txt --index-url https://download.pytorch.org/whl/cpu
    ```
 
-3. **Run Sample Inference**
-   ```bash
-   python src/inference/run_inference.py --image assets/images/sample.png
+3. **Download the Dataset**
+
+   The dataset is hosted on Roboflow and is not stored in this repository.
+   Download `mixed.v1i.coco-segmentation.zip` from Roboflow and place it at:
+
+   ```text
+   src/data/raw/mixed.v1i.coco-segmentation.zip
    ```
 
-4. **Explore API (Optional)**
+4. **Run the API**
    ```bash
-   python src/app/api.py
-   # Visit http://localhost:5000/docs for OpenAPI interface
+   uvicorn src.app.main:app --reload
+   # Visit http://localhost:8000/docs for the interactive API
    ```
 
 ## Documentation

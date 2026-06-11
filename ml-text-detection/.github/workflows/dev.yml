@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11"]
+        python-version: ["3.11", "3.12"]
 
     steps:
       - name: Checkout code
@@ -34,10 +34,9 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pytest pytest-cov flake8
-          if [ -f requirements.txt ] && [ -s requirements.txt ]; then
-            pip install -r requirements.txt
-          fi
+          pip install pytest pytest-cov flake8 httpx2
+          pip install -r requirements.txt
+          pip install -r requirements.ml.txt --index-url https://download.pytorch.org/whl/cpu
 
       - name: Lint with flake8
         run: |
@@ -54,6 +53,26 @@ jobs:
           name: coverage-report-dev
           path: coverage.xml
           retention-days: 7
+
+      - name: Open issue on failure
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = `CI Failed — ${context.ref.replace('refs/heads/', '')} (${context.sha.substring(0, 7)})`;
+            const body = [
+              `**Branch:** \`${context.ref.replace('refs/heads/', '')}\``,
+              `**Commit:** \`${context.sha.substring(0, 7)}\``,
+              `**Triggered by:** @${context.actor}`,
+              `**Logs:** [View run](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})`,
+            ].join('\n');
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title,
+              body,
+              labels: ['bug', 'ci-failure'],
+            });
 
       - name: Notify Teams on failure
         if: failure()
@@ -144,18 +163,6 @@ jobs:
           aws lambda update-function-code \
             --function-name ${{ vars.LAMBDA_ML_DEV }} \
             --image-uri $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-
-      - name: Open PR into staging
-        if: success()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh pr create \
-            --base staging \
-            --head ${{ github.ref_name }} \
-            --title "Promote ${{ github.ref_name }} to staging" \
-            --body "Automated PR after successful dev deploy (${{ github.sha }})" \
-            --no-maintainer-edit || echo "PR already exists"
 
       - name: Notify Teams on deploy success
         if: success()
