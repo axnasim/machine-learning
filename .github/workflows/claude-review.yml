@@ -1,0 +1,44 @@
+name: Claude PR Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  claude-review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Claude Code Review
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Review this pull request's diff.
+
+            Focus on:
+            - Correctness bugs and logic errors
+            - Security issues (secrets, injection, unsafe deserialization, auth gaps)
+            - Missing or inadequate test coverage for changed logic
+            - Simplification / reuse opportunities and unnecessary complexity
+            - Infra/config changes that could weaken guardrails (CI, IAM, Terraform, workflow permissions)
+
+            Skip nitpicks on formatting/style already enforced by linters.
+            Post findings as inline PR review comments where possible; keep the
+            summary comment concise and actionable. If the diff looks clean,
+            say so briefly instead of inventing issues.
+          claude_args: |
+            --allowedTools "Read,Grep,Glob"
